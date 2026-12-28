@@ -1,3 +1,4 @@
+
 name: ZIP Website Deployment
 
 on:
@@ -63,6 +64,7 @@ jobs:
           mkdir public
           cp -a extracted/. public/
 
+          # Preserve custom domain
           if [ -f CNAME ]; then
             cp CNAME public/CNAME
           fi
