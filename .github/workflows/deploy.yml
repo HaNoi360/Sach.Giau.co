@@ -1,0 +1,81 @@
+name: ZIP Website Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      drive_url:
+        description: 'Google Drive sharing URL of website.zip'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install downloader
+        run: pip install gdown
+
+      - name: Download website ZIP
+        env:
+          DRIVE_URL: ${{ inputs.drive_url }}
+        run: |
+          gdown "$DRIVE_URL" -O website.zip --quiet
+
+          if [ ! -s website.zip ]; then
+            echo "ERROR: ZIP download failed"
+            exit 1
+          fi
+
+      - name: Validate ZIP
+        run: |
+          unzip -tq website.zip
+
+      - name: Extract website
+        run: |
+          mkdir extracted
+          unzip -q website.zip -d extracted
+
+          if [ ! -f extracted/index.html ]; then
+            echo "ERROR: Missing index.html"
+            exit 1
+          fi
+
+      - name: Prepare clean website
+        run: |
+          mkdir public
+          cp -a extracted/. public/
+
+          if [ -f CNAME ]; then
+            cp CNAME public/CNAME
+          fi
+
+          touch public/.nojekyll
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+
+      - name: Deploy Website
+        uses: actions/deploy-pages@v4
